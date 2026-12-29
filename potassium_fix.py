@@ -13,7 +13,7 @@ import sys
 import threading
 import time
 
-VERSION = '1.0.4'
+VERSION = '1.0.5'
 REPO = 'wcd6/PotassiumFix-AuthError'
 
 LISTEN_ADDR = ('::1', 8224)
@@ -690,7 +690,16 @@ def check_update():
                         return None
             except Exception:
                 pass
-        raw = _http_get(asset.get('browser_download_url'), 8.0)
+        raw = None
+        try:
+            raw = _http_get(asset.get('url'), 10.0, 'application/octet-stream')
+        except Exception:
+            raw = None
+        if raw is None or (digest and hashlib.sha256(raw).hexdigest() != digest):
+            try:
+                raw = _http_get(asset.get('browser_download_url'), 8.0)
+            except Exception:
+                return None
         if digest and hashlib.sha256(raw).hexdigest() != digest:
             return None
         text = raw.decode('utf-8', 'replace')
