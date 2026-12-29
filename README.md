@@ -32,21 +32,19 @@ The script does the following:
    The DLL re-parses the CA on the next auth connect and the TLS handshake succeeds.
 4. **Diagnostics** - prints `attached ok` when the DLL confirms, or `auth error: <text>` (the actual
    message box text) / `roblox exited before authed` if it fails.
-5. **`--vpnfix` mode (optional)** - only with the `--vpnfix` flag the script also fixes download-server
-   connectivity (by default the normal run only does the auth fix above). If
-   `https://files.potassium.pro/resource` or `api.potassium.pro` is not reachable (the "Couldn't reach
-   the download server: error sending request for url" error that only works with a VPN on some ISPs),
-   it makes a real HTTPS request per path:
-   - normal HTTPS works: nothing is changed;
+5. **`--vpnfix` mode (optional)** - only with the `--vpnfix` flag the script also fixes the
+   "Couldn't reach the download server: error sending request for url (https://files.potassium.pro/resource)"
+   error that happens on ISPs that block `*.potassium.pro` by SNI on port 443:
+   - normal HTTPS to `files.potassium.pro` works: nothing is changed;
    - HTTPS fails on port 443 but works through one of Cloudflare's official alternate HTTPS ports
-     (8443, 2053, 2083, 2087, 2096) - typical when the ISP blocks the domain by SNI on port 443: it pins
-     the host to `127.0.0.1` in `hosts` (inside a marked `# PotassiumFix begin` / `# PotassiumFix end`
-     block) and adds a local `portproxy 127.0.0.1:443 -> <Cloudflare IP>:<alt port>`; TLS stays
-     end-to-end (valid certificate, SNI untouched) and no VPN is needed;
-   - DNS poisoned: pins the host to working Cloudflare IPv4 addresses in `hosts`.
-   The authentication host `auth-<hwid>.potassium.pro` (different per account) is discovered from the DNS
-   cache when the game client tries to authenticate and pinned the same way (hosts -> `127.0.0.1` via the
-   local portproxy) by a background watcher.
+     (8443, 2053, 2083, 2087, 2096): it pins `files.potassium.pro -> 127.0.0.1` in `hosts` (inside a
+     marked `# PotassiumFix begin` / `# PotassiumFix end` block) and adds a local
+     `portproxy 127.0.0.1:443 -> <Cloudflare IP>:<alt port>`; TLS stays end-to-end (valid certificate,
+     SNI untouched) and no VPN is needed for the download server;
+   - DNS poisoned: pins `files.potassium.pro` to a working Cloudflare IPv4 in `hosts`.
+   Only `files.potassium.pro` is pinned: `api.potassium.pro` and `auth-<hwid>.potassium.pro` do not work
+   through Cloudflare's alternate ports (400/403 there), so they are left untouched; if your ISP also
+   blocks them, a VPN is still needed for the login/auth part.
    Global IPv6 preference is not touched.
 
 No files of Potassium are modified. The certificate patch is applied to the injected DLL's memory and is

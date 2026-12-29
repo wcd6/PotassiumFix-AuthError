@@ -13,7 +13,7 @@ import sys
 import threading
 import time
 
-VERSION = '1.1.2'
+VERSION = '1.1.3'
 REPO = 'wcd6/PotassiumFix-AuthError'
 
 LISTEN_ADDR = ('::1', 8224)
@@ -767,7 +767,7 @@ def self_update():
     return True
 
 
-PIN_HOSTS = ['files.potassium.pro', 'api.potassium.pro']
+PIN_HOSTS = ['files.potassium.pro']
 CF_FALLBACK_IPS = ['104.26.13.64', '104.26.12.64', '172.67.74.9']
 ALT_PORTS = (8443, 2053, 2083, 2087, 2096)
 
@@ -863,8 +863,9 @@ def _portproxy_ensure(ip, port):
 
 
 def fix_download_server():
-    pins_map = dict(_hosts_read_pins())
-    changed = False
+    old_pins = dict(_hosts_read_pins())
+    pins_map = dict((k, v) for k, v in old_pins.items() if k in PIN_HOSTS)
+    changed = pins_map != old_pins
     need_proxy = []
     backend = None
     for host in PIN_HOSTS:
@@ -914,7 +915,7 @@ def fix_download_server():
         else:
             log('portproxy check failed')
             return False
-    if changed and pins_map:
+    if changed:
         if _hosts_set_pins(list(pins_map.items())):
             for dom, ip in sorted(pins_map.items()):
                 log(dom + ' pinned to ' + ip)
@@ -1017,7 +1018,7 @@ def main():
             fix_download_server()
         except Exception:
             pass
-        threading.Thread(target=watch_auth_hosts, daemon=True).start()
+
     open_path = None
     if '--open' in sys.argv[1:]:
         i = sys.argv.index('--open')
