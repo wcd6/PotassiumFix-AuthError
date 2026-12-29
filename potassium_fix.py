@@ -13,7 +13,7 @@ import sys
 import threading
 import time
 
-VERSION = '1.1.0'
+VERSION = '1.1.1'
 REPO = 'wcd6/PotassiumFix-AuthError'
 
 LISTEN_ADDR = ('::1', 8224)
@@ -1002,7 +1002,7 @@ def main():
     if '--make' in sys.argv[1:]:
         make_launcher()
         return
-    log('Execute Potassium and after open Roblox and use it normally')
+    log('Executing potassium')
     log('Keep this window open while injected; if you close it the fix stops working')
     if not ipv6_ok(3.0):
         log('ipv6 not detected')
@@ -1023,8 +1023,6 @@ def main():
         i = sys.argv.index('--open')
         if i + 1 < len(sys.argv):
             open_path = sys.argv[i + 1]
-    if not open_path or not os.path.isfile(open_path):
-        open_path = saved_potassium_path()
     if not open_path or not os.path.isfile(open_path):
         open_path = pick_potassium_exe()
         if open_path and os.path.isfile(open_path):

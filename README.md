@@ -71,15 +71,15 @@ per Roblox process (each new Roblox session is patched again while the script is
 python potassium_fix.py
 ```
 
-1. Run the script - it requests administrator rights automatically (UAC) and asks for your
-   `Potassium.exe` the first time.
+1. Run the script - it requests administrator rights automatically (UAC) and always shows the file dialog
+   to pick your `Potassium.exe` (the `--make` shortcut skips this because it already stores the path).
 2. Open **Potassium** and **Roblox**, then click **Attach** in Potassium.
 3. Keep the console window **open**. The fix only works while the script is running: if you close the
    console while injected, the relay stops, the client disconnects and the fix no longer works.
 4. The console shows the steps:
 
 ```
-Execute Potassium and after open Roblox and use it normally
+Executing potassium
 Keep this window open while injected; if you close it the fix stops working
 relay up
 client connected
@@ -141,7 +141,7 @@ python potassium_fix.py --make
 
 | Message | Meaning |
 |---|---|
-| `Execute Potassium and after open Roblox and use it normally` | Startup banner |
+| `Executing potassium` | Startup banner |
 | `ipv6 not detected` | IPv6 loopback / localhost order check failed (auto-enable follows) |
 | `ipv6 enabled` | IPv6 is now usable and `localhost` resolves to `::1` first |
 | `ipv6 still disabled: reboot windows and run again` | Registry change needs a reboot |
