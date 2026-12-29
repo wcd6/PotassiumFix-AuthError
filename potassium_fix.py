@@ -13,7 +13,7 @@ import sys
 import threading
 import time
 
-VERSION = '1.0.1'
+VERSION = '1.0.2'
 REPO = 'wcd6/PotassiumFix-AuthError'
 
 LISTEN_ADDR = ('::1', 8224)
@@ -758,13 +758,14 @@ def self_update():
 
 PIN_HOSTS = ['files.potassium.pro', 'api.potassium.pro']
 CF_FALLBACK_IPS = ['104.26.13.64', '104.26.12.64', '172.67.74.9']
+ALT_PORTS = (8443, 2053, 2083, 2087, 2096)
 
 
-def _https_head(ip, hostname, timeout=4.0):
+def _https_head(ip, hostname, port=443, timeout=4.0):
     import ssl
     try:
         ctx = ssl.create_default_context()
-        s = socket.create_connection((ip, 443), timeout=timeout)
+        s = socket.create_connection((ip, port), timeout=timeout)
         ss = ctx.wrap_socket(s, server_hostname=hostname)
         ss.settimeout(timeout)
         ss.sendall(('HEAD /resource HTTP/1.1\r\nHost: ' + hostname + '\r\nConnection: close\r\n\r\n').encode())
@@ -806,8 +807,30 @@ def _hosts_set_pins(pins):
         return False
 
 
+def _portproxy_delete():
+    try:
+        subprocess.run(['netsh', 'interface', 'portproxy', 'delete', 'v4tov4', 'listenaddress=127.0.0.1',
+                        'listenport=443'], capture_output=True, text=True, timeout=20)
+    except Exception:
+        pass
+
+
+def _portproxy_ensure(ip, port):
+    try:
+        subprocess.run(['sc', 'start', 'iphlpsvc'], capture_output=True, text=True, timeout=20)
+        _portproxy_delete()
+        subprocess.run(['netsh', 'interface', 'portproxy', 'add', 'v4tov4', 'listenaddress=127.0.0.1',
+                        'listenport=443', 'connectaddress=' + ip, 'connectport=' + str(port)],
+                       capture_output=True, text=True, timeout=20)
+        return True
+    except Exception:
+        return False
+
+
 def fix_download_server():
     pins = []
+    need_proxy = []
+    backend = None
     for host in PIN_HOSTS:
         try:
             infos = socket.getaddrinfo(host, 443, socket.AF_UNSPEC, socket.SOCK_STREAM)
@@ -826,10 +849,30 @@ def fix_download_server():
                 good.append(ip)
         if good:
             pins.append((host, good[0]))
+            continue
+        found = None
+        for ip in ips4 + CF_FALLBACK_IPS:
+            for port in ALT_PORTS:
+                if _https_head(ip, host, port):
+                    found = (ip, port)
+                    break
+            if found:
+                break
+        if found:
+            need_proxy.append(host)
+            if not backend:
+                backend = found
+    if need_proxy and backend and _portproxy_ensure(backend[0], backend[1]):
+        for host in need_proxy:
+            pins.append((host, '127.0.0.1'))
+        if not _https_head('127.0.0.1', need_proxy[0]):
+            log('portproxy check failed')
+            return False
+        log('alt port: 127.0.0.1:443 -> %s:%d' % backend)
     if pins:
         if _hosts_set_pins(pins):
             for dom, ip in pins:
-                log(dom + ' pinned to ipv4 ' + ip)
+                log(dom + ' pinned to ' + ip)
             return True
     return False
 

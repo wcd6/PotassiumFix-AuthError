@@ -33,11 +33,16 @@ The script does the following:
 4. **Diagnostics** - prints `attached ok` when the DLL confirms, or `auth error: <text>` (the actual
    message box text) / `roblox exited before authed` if it fails.
 5. **Download server routing** - if `https://files.potassium.pro/resource` or `api.potassium.pro` is not
-   reachable (the "Couldn't reach the download server: error sending request for url" error that some
-   ISPs cause on IPv6 / blocked DNS and that only works with a VPN), the script tests a real HTTPS request
-   over IPv4 and IPv6 and pins the failing host to working Cloudflare IPv4 addresses in the `hosts` file
-   (inside a marked `# PotassiumFix begin` / `# PotassiumFix end` block). No VPN needed, and global IPv6
-   preference is not touched.
+   reachable (the "Couldn't reach the download server: error sending request for url" error that only
+   works with a VPN on some ISPs), the script makes a real HTTPS request per path:
+   - normal HTTPS works: nothing is changed;
+   - HTTPS fails on port 443 but works through one of Cloudflare's official alternate HTTPS ports
+     (8443, 2053, 2083, 2087, 2096) - typical when the ISP blocks the domain by SNI on port 443: it pins
+     the host to `127.0.0.1` in `hosts` (inside a marked `# PotassiumFix begin` / `# PotassiumFix end`
+     block) and adds a local `portproxy 127.0.0.1:443 -> <Cloudflare IP>:<alt port>`; TLS stays
+     end-to-end (valid certificate, SNI untouched) and no VPN is needed;
+   - DNS poisoned: pins the host to working Cloudflare IPv4 addresses in `hosts`.
+   Global IPv6 preference is not touched.
 
 No files of Potassium are modified. The certificate patch is applied to the injected DLL's memory and is
 per Roblox process (each new Roblox session is patched again while the script is running).
@@ -128,7 +133,8 @@ python potassium_fix.py --make
 | `ui not reachable on 127.0.0.1:8224` | Potassium UI is not running |
 | `warning: not running as admin` | Memory patch may fail |
 | `opening admin window to enable ipv6` | UAC helper window launched to enable IPv6 |
-| `<host> pinned to ipv4 <ip>` | Download server unreachable without VPN; host pinned to IPv4 in `hosts` |
+| `<host> pinned to <ip>` | Download server unreachable without VPN; host pinned in `hosts` (IPv4 or `127.0.0.1`) |
+| `alt port: 127.0.0.1:443 -> <ip>:<port>` | Port 443 blocked for the domain; local portproxy added to a Cloudflare alternate HTTPS port |
 
 ---
 
