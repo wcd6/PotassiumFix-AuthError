@@ -13,7 +13,7 @@ import sys
 import threading
 import time
 
-VERSION = '1.0.3'
+VERSION = '1.0.4'
 REPO = 'wcd6/PotassiumFix-AuthError'
 
 LISTEN_ADDR = ('::1', 8224)
@@ -807,6 +807,30 @@ def _hosts_set_pins(pins):
         return False
 
 
+def _hosts_read_pins():
+    p = os.path.join(os.environ.get('WINDIR', r'C:\Windows'), 'System32', 'drivers', 'etc', 'hosts')
+    pins = []
+    try:
+        with open(p, 'rb') as f:
+            text = f.read().decode('latin1')
+        inblk = False
+        for l in text.splitlines():
+            s = l.strip()
+            if s == '# PotassiumFix begin':
+                inblk = True
+                continue
+            if s == '# PotassiumFix end':
+                inblk = False
+                continue
+            if inblk:
+                fl = s.split()
+                if len(fl) == 2:
+                    pins.append((fl[1], fl[0]))
+    except Exception:
+        pass
+    return pins
+
+
 def _portproxy_delete():
     try:
         subprocess.run(['netsh', 'interface', 'portproxy', 'delete', 'v4tov4', 'listenaddress=127.0.0.1',
@@ -828,7 +852,8 @@ def _portproxy_ensure(ip, port):
 
 
 def fix_download_server():
-    pins = []
+    pins_map = dict(_hosts_read_pins())
+    changed = False
     need_proxy = []
     backend = None
     for host in PIN_HOSTS:
@@ -848,7 +873,8 @@ def fix_download_server():
             if ip not in good and _https_head(ip, host):
                 good.append(ip)
         if good:
-            pins.append((host, good[0]))
+            pins_map[host] = good[0]
+            changed = True
             continue
         found = None
         for ip in ips4 + CF_FALLBACK_IPS:
@@ -863,24 +889,89 @@ def fix_download_server():
             if not backend:
                 backend = found
     if need_proxy and backend and _portproxy_ensure(backend[0], backend[1]):
-        for host in need_proxy:
-            pins.append((host, '127.0.0.1'))
         ok = False
         for _ in range(12):
             if _https_head('127.0.0.1', need_proxy[0]):
                 ok = True
                 break
             time.sleep(0.5)
-        if not ok:
+        if ok:
+            for host in need_proxy:
+                pins_map[host] = '127.0.0.1'
+                changed = True
+            log('alt port: 127.0.0.1:443 -> %s:%d' % backend)
+        else:
             log('portproxy check failed')
             return False
-        log('alt port: 127.0.0.1:443 -> %s:%d' % backend)
-    if pins:
-        if _hosts_set_pins(pins):
-            for dom, ip in pins:
+    if changed and pins_map:
+        if _hosts_set_pins(list(pins_map.items())):
+            for dom, ip in sorted(pins_map.items()):
                 log(dom + ' pinned to ' + ip)
             return True
     return False
+
+
+def _dns_auth_hosts():
+    try:
+        out = subprocess.run(['ipconfig', '/displaydns'], capture_output=True, text=True, timeout=20).stdout
+    except Exception:
+        return []
+    hs = []
+    for m in re.finditer(r'auth-[0-9a-f]+\.potassium\.pro', out.lower()):
+        h = m.group(0)
+        if h not in hs:
+            hs.append(h)
+    return hs
+
+
+def _watch_auth_once():
+    for host in _dns_auth_hosts():
+        pins_map = dict(_hosts_read_pins())
+        if pins_map.get(host) == '127.0.0.1':
+            continue
+        try:
+            infos = socket.getaddrinfo(host, 443, socket.AF_UNSPEC, socket.SOCK_STREAM)
+        except OSError:
+            infos = []
+        ips4 = []
+        for i in infos:
+            ip = i[4][0]
+            if ':' not in ip and ip not in ips4:
+                ips4.append(ip)
+        if ips4 and _https_head(ips4[0], host):
+            continue
+        found = None
+        for ip in ips4 + CF_FALLBACK_IPS:
+            for port in ALT_PORTS:
+                if _https_head(ip, host, port):
+                    found = (ip, port)
+                    break
+            if found:
+                break
+        if not found:
+            continue
+        if _portproxy_ensure(found[0], found[1]):
+            ok = False
+            for _ in range(12):
+                if _https_head('127.0.0.1', host):
+                    ok = True
+                    break
+                time.sleep(0.5)
+            if ok:
+                pins_map[host] = '127.0.0.1'
+                _hosts_set_pins(list(pins_map.items()))
+                log(host + ' pinned to 127.0.0.1')
+            else:
+                log('portproxy check failed')
+
+
+def watch_auth_hosts():
+    while True:
+        time.sleep(1.5)
+        try:
+            _watch_auth_once()
+        except Exception:
+            pass
 
 
 def main():
@@ -914,6 +1005,7 @@ def main():
         fix_download_server()
     except Exception:
         pass
+    threading.Thread(target=watch_auth_hosts, daemon=True).start()
     open_path = None
     if '--open' in sys.argv[1:]:
         i = sys.argv.index('--open')

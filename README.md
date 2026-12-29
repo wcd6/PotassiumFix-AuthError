@@ -42,6 +42,9 @@ The script does the following:
      block) and adds a local `portproxy 127.0.0.1:443 -> <Cloudflare IP>:<alt port>`; TLS stays
      end-to-end (valid certificate, SNI untouched) and no VPN is needed;
    - DNS poisoned: pins the host to working Cloudflare IPv4 addresses in `hosts`.
+   The authentication host `auth-<hwid>.potassium.pro` (different per account) is discovered from the DNS
+   cache when the game client tries to authenticate and pinned the same way (hosts -> `127.0.0.1` via the
+   local portproxy) by a background watcher.
    Global IPv6 preference is not touched.
 
 No files of Potassium are modified. The certificate patch is applied to the injected DLL's memory and is
