@@ -13,7 +13,7 @@ import sys
 import threading
 import time
 
-VERSION = '1.0.0'
+VERSION = '1.0.1'
 REPO = 'wcd6/PotassiumFix-AuthError'
 
 LISTEN_ADDR = ('::1', 8224)
@@ -756,6 +756,84 @@ def self_update():
     return True
 
 
+PIN_HOSTS = ['files.potassium.pro', 'api.potassium.pro']
+CF_FALLBACK_IPS = ['104.26.13.64', '104.26.12.64', '172.67.74.9']
+
+
+def _https_head(ip, hostname, timeout=4.0):
+    import ssl
+    try:
+        ctx = ssl.create_default_context()
+        s = socket.create_connection((ip, 443), timeout=timeout)
+        ss = ctx.wrap_socket(s, server_hostname=hostname)
+        ss.settimeout(timeout)
+        ss.sendall(('HEAD /resource HTTP/1.1\r\nHost: ' + hostname + '\r\nConnection: close\r\n\r\n').encode())
+        resp = ss.recv(64)
+        ss.close()
+        return resp.startswith(b'HTTP/')
+    except Exception:
+        return False
+
+
+def _hosts_set_pins(pins):
+    p = os.path.join(os.environ.get('WINDIR', r'C:\Windows'), 'System32', 'drivers', 'etc', 'hosts')
+    try:
+        with open(p, 'rb') as f:
+            text = f.read().decode('latin1')
+        out = []
+        skip = False
+        for l in text.splitlines():
+            s = l.strip()
+            if s == '# PotassiumFix begin':
+                skip = True
+                continue
+            if s == '# PotassiumFix end':
+                skip = False
+                continue
+            if skip:
+                continue
+            out.append(l)
+        if pins:
+            out.append('# PotassiumFix begin')
+            for dom, ip in pins:
+                out.append(ip + ' ' + dom)
+            out.append('# PotassiumFix end')
+        with open(p, 'wb') as f:
+            f.write(('\r\n'.join(out) + '\r\n').encode('latin1'))
+        subprocess.call('ipconfig /flushdns', shell=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return True
+    except Exception:
+        return False
+
+
+def fix_download_server():
+    pins = []
+    for host in PIN_HOSTS:
+        try:
+            infos = socket.getaddrinfo(host, 443, socket.AF_UNSPEC, socket.SOCK_STREAM)
+        except OSError:
+            infos = []
+        ips4 = []
+        for i in infos:
+            ip = i[4][0]
+            if ':' not in ip and ip not in ips4:
+                ips4.append(ip)
+        if ips4 and _https_head(ips4[0], host):
+            continue
+        good = []
+        for ip in ips4 + CF_FALLBACK_IPS:
+            if ip not in good and _https_head(ip, host):
+                good.append(ip)
+        if good:
+            pins.append((host, good[0]))
+    if pins:
+        if _hosts_set_pins(pins):
+            for dom, ip in pins:
+                log(dom + ' pinned to ipv4 ' + ip)
+            return True
+    return False
+
+
 def main():
     if '--make' not in sys.argv[1:]:
         try:
@@ -783,6 +861,10 @@ def main():
             log('ipv6 still disabled: reboot windows and run again')
             return
         log('ipv6 enabled')
+    try:
+        fix_download_server()
+    except Exception:
+        pass
     open_path = None
     if '--open' in sys.argv[1:]:
         i = sys.argv.index('--open')
