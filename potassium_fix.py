@@ -13,7 +13,7 @@ import sys
 import threading
 import time
 
-VERSION = '1.0.2'
+VERSION = '1.0.3'
 REPO = 'wcd6/PotassiumFix-AuthError'
 
 LISTEN_ADDR = ('::1', 8224)
@@ -865,7 +865,13 @@ def fix_download_server():
     if need_proxy and backend and _portproxy_ensure(backend[0], backend[1]):
         for host in need_proxy:
             pins.append((host, '127.0.0.1'))
-        if not _https_head('127.0.0.1', need_proxy[0]):
+        ok = False
+        for _ in range(12):
+            if _https_head('127.0.0.1', need_proxy[0]):
+                ok = True
+                break
+            time.sleep(0.5)
+        if not ok:
             log('portproxy check failed')
             return False
         log('alt port: 127.0.0.1:443 -> %s:%d' % backend)
