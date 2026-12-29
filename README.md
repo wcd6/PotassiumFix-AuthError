@@ -71,8 +71,9 @@ per Roblox process (each new Roblox session is patched again while the script is
 python potassium_fix.py
 ```
 
-1. Run the script - it requests administrator rights automatically (UAC) and always shows the file dialog
-   to pick your `Potassium.exe` (the `--make` shortcut skips this because it already stores the path).
+1. Run the script - it requests administrator rights automatically (UAC). It reuses your saved
+   `Potassium.exe` path (from a previous run or from the `--make` shortcut); if that file is missing or it
+   is the first run, the file dialog asks you to pick your `Potassium.exe` again.
 2. Open **Potassium** and **Roblox**, then click **Attach** in Potassium.
 3. Keep the console window **open**. The fix only works while the script is running: if you close the
    console while injected, the relay stops, the client disconnects and the fix no longer works.
