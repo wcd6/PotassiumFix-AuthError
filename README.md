@@ -45,6 +45,8 @@ The script does the following:
    Only `files.potassium.pro` is pinned: `api.potassium.pro` and `auth-<hwid>.potassium.pro` do not work
    through Cloudflare's alternate ports (400/403 there), so they are left untouched; if your ISP also
    blocks them, a VPN is still needed for the login/auth part.
+   `--vpnfix` tries to fix the blocked connection, but if it still does not work on your network
+   (the ISP blocks the whole domain or Cloudflare blocks the alternate ports), **use a VPN**.
    Global IPv6 preference is not touched.
 
 No files of Potassium are modified. The certificate patch is applied to the injected DLL's memory and is
