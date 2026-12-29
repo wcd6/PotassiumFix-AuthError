@@ -32,9 +32,11 @@ The script does the following:
    The DLL re-parses the CA on the next auth connect and the TLS handshake succeeds.
 4. **Diagnostics** - prints `attached ok` when the DLL confirms, or `auth error: <text>` (the actual
    message box text) / `roblox exited before authed` if it fails.
-5. **Download server routing** - if `https://files.potassium.pro/resource` or `api.potassium.pro` is not
-   reachable (the "Couldn't reach the download server: error sending request for url" error that only
-   works with a VPN on some ISPs), the script makes a real HTTPS request per path:
+5. **`--vpnfix` mode (optional)** - only with the `--vpnfix` flag the script also fixes download-server
+   connectivity (by default the normal run only does the auth fix above). If
+   `https://files.potassium.pro/resource` or `api.potassium.pro` is not reachable (the "Couldn't reach
+   the download server: error sending request for url" error that only works with a VPN on some ISPs),
+   it makes a real HTTPS request per path:
    - normal HTTPS works: nothing is changed;
    - HTTPS fails on port 443 but works through one of Cloudflare's official alternate HTTPS ports
      (8443, 2053, 2083, 2087, 2096) - typical when the ISP blocks the domain by SNI on port 443: it pins
@@ -69,7 +71,8 @@ per Roblox process (each new Roblox session is patched again while the script is
 python potassium_fix.py
 ```
 
-1. Run the script - it requests administrator rights automatically (UAC).
+1. Run the script - it requests administrator rights automatically (UAC) and asks for your
+   `Potassium.exe` the first time.
 2. Open **Potassium** and **Roblox**, then click **Attach** in Potassium.
 3. Keep the console window **open**. The fix only works while the script is running: if you close the
    console while injected, the relay stops, the client disconnects and the fix no longer works.
@@ -84,6 +87,23 @@ token seen, patching
 patched
 attached ok
 ```
+
+### Extra flags
+
+```
+python potassium_fix.py --vpnfix
+```
+Auth fix **plus** the download-server/SNI fix (`files.`/`api.`/`auth-<hwid>.potassium.pro` pinned to
+`127.0.0.1` through the local portproxy). Needed only on ISPs that block the domain on port 443 (the
+"Couldn't reach the download server" error that otherwise requires a VPN). The normal run above does not
+touch `hosts` or the portproxy.
+
+```
+python potassium_fix.py --make              # shortcut: auth fix only
+python potassium_fix.py --vpnfix --make     # shortcut: auth fix + vpnfix
+```
+`--make` creates `PotassiumFix.lnk` (Run as administrator) next to your `Potassium.exe`. Add `--vpnfix`
+to make the shortcut also run in vpnfix mode.
 
 ### Auto-update
 

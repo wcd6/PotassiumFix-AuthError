@@ -13,7 +13,7 @@ import sys
 import threading
 import time
 
-VERSION = '1.0.5'
+VERSION = '1.1.0'
 REPO = 'wcd6/PotassiumFix-AuthError'
 
 LISTEN_ADDR = ('::1', 8224)
@@ -581,6 +581,8 @@ def create_shortcut(potassium_path, folder):
     lnk = os.path.join(folder, 'PotassiumFix.lnk')
     target = os.path.abspath(potassium_path)
     args = '"' + script_dst + '" --open "' + target + '"'
+    if '--vpnfix' in sys.argv[1:]:
+        args += ' --vpnfix'
     q = lambda x: x.replace("'", "''")
     ps = ("$s=(New-Object -ComObject WScript.Shell).CreateShortcut('" + q(lnk) + "');"
           "$s.TargetPath='" + q(python) + "';"
@@ -1010,11 +1012,12 @@ def main():
             log('ipv6 still disabled: reboot windows and run again')
             return
         log('ipv6 enabled')
-    try:
-        fix_download_server()
-    except Exception:
-        pass
-    threading.Thread(target=watch_auth_hosts, daemon=True).start()
+    if '--vpnfix' in sys.argv[1:]:
+        try:
+            fix_download_server()
+        except Exception:
+            pass
+        threading.Thread(target=watch_auth_hosts, daemon=True).start()
     open_path = None
     if '--open' in sys.argv[1:]:
         i = sys.argv.index('--open')
